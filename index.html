@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEIR Model Simulation</title>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        .box {
+            border: 2px solid #374151; 
+            box-shadow: 4px 4px 0px 0px #1F2937;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 2px 2px 0px #1F2937;
+        }
+    </style>
+
+    <!-- MathJax -->
+    <script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+
+<body class="bg-gray-50 min-h-screen p-4 md:p-8 font-sans">
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 mb-6 text-center">
+            SEIR Epidemic Simulation Dashboard
+        </h1>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- left column controls -->
+            <div class="lg:col-span-1 p-6 bg-white box">
+                <h2 class="text-xl font-bold mb-4 text-gray-800 border-b pb-2 border-gray-200">Simulation Parameters</h2>
+                
+                <!-- R0 and scenario status box -->
+                <div class="p-4 mb-6 border border-gray-300 rounded-lg bg-gray-50">
+                    <h3 class="font-semibold text-lg text-gray-900">Basic Reproduction Number (\(R_0\))</h3>
+                    <div id="r0-display" class="text-3xl font-bold text-gray-900 my-2">--</div>
+                    <div id="scenario-status" class="text-sm font-medium text-gray-700">Adjust parameters to simulate a scenario.</div>
+                </div>
+
+                <!-- sliders -->
+                <div id="controls" class="space-y-6">
+
+                    <div>
+                        <label for="beta-slider" class="block text-sm font-medium text-gray-700 flex justify-between">
+                            <span>Transmission Rate (\(\beta\)):</span>
+                            <span id="beta-value" class="font-bold text-gray-900">0.3</span>
+                        </label>
+                        <input type="range" id="beta-slider" min="0.1" max="1.5" step="0.01" value="0.3" 
+                               class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        <p class="text-xs text-gray-500 mt-1">
+                            (Higher \(\beta\) = Faster spread)
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="gamma-slider" class="block text-sm font-medium text-gray-700 flex justify-between">
+                            <span>Recovery Rate (\(\gamma\)):</span>
+                            <span id="gamma-value" class="font-bold text-gray-900">0.1</span>
+                        </label>
+                        <input type="range" id="gamma-slider" min="0.01" max="0.5" step="0.01" value="0.1" 
+                               class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        <p class="text-xs text-gray-500 mt-1">
+                            (Higher \(\gamma\) = Faster recovery)
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="sigma-slider" class="block text-sm font-medium text-gray-700 flex justify-between">
+                            <span>Incubation Rate (\(\sigma\)):</span>
+                            <span id="sigma-value" class="font-bold text-gray-900">0.15</span>
+                        </label>
+                        <input type="range" id="sigma-slider" min="0.05" max="0.5" step="0.01" value="0.15" 
+                               class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        <p class="text-xs text-gray-500 mt-1">
+                            (Higher \(\sigma\) = Shorter incubation period)
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- plot area and explanation -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <div class="bg-white p-4 box">
+                    <h2 class="text-xl font-bold mb-4 text-gray-800 border-b pb-2 border-gray-200">Population Dynamics Over Time</h2>
+                    <div class="relative h-96">
+                        <canvas id="seirChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 box">
+                    <h2 class="text-xl font-bold mb-4 text-gray-800 border-b pb-2 border-gray-200">The SEIR Model</h2>
+                    <div class="text-sm text-gray-600 space-y-3">
+                        <p>
+                            The Susceptible-Exposed-Infectious-Recovered (SEIR) model is a system of four ordinary differential equations (ODEs) that models the spread of an infections disease where there is a significant incubation period where individuals are not infectious immediately. The total population \(N\) is fixed such that \(S(t) + E(t) + I(t) + R(t) = N\).
+                        </p>
+                        <p>
+                            The model tracks the flow of individuals between these four compartments over time (\(t\)):
+                        </p>
+                        <ul class="list-disc pl-6 space-y-1">
+                            <li><strong class="text-blue-600">S (Susceptible):</strong> People who can catch the disease.</li>
+                            <li><strong class="text-yellow-600">E (Exposed):</strong> People who have been infected but are not yet infectious. (The incubation period).</li>
+                            <li><strong class="text-red-600">I (Infectious):</strong> People who are currently sick and can transmit the disease.</li>
+                            <li><strong class="text-green-600">R (Recovered):</strong> People who have recovered or been removed (e.g., due to immunity or death).</li>
+                        </ul>
+                        
+                        <h3 class="font-bold text-base mt-4 text-gray-700">The Differential Equations:</h3>
+                        <p>
+                            \[\frac{dS}{dt} = -\frac{\beta S I}{N}\]
+                            \[\frac{dE}{dt} = \frac{\beta S I}{N} - \sigma E\]
+                            \[\frac{dI}{dt} = \sigma E - \gamma I\]
+                            \[\frac{dR}{dt} = \gamma I\]
+                        </p>
+                        <p>
+                            Where:
+                            <ul class="list-disc pl-6 space-y-1">
+                                <li>
+                                    \(\beta\) (Transmission Rate): The number of contacts per person per unit of time multiplied by the probability of disease transmission upon contact.
+                                </li>
+                                <li>
+                                    \(\gamma\) (Recovery Rate): The rate at which infectious individuals recover (\(\gamma = 1 / D\), where \(D\) is the infectious period duration in days).
+                                </li>
+                                <li>
+                                    \(\sigma\) (Incubation Rate): The rate at which exposed individuals become infectious (\(\sigma = 1 / T_{inc}\), where \(T_{inc}\) is the incubation period duration in days).
+                                </li>
+                            </ul>
+                        </p>
+                        
+                        <h3 class="font-bold text-base mt-4 text-gray-700">The Basic Reproduction Number (\(R_0\)):</h3>
+                        <p>
+                            The basic reproduction number \(R_0 = \frac{\beta}{\gamma}\) represents the average number of secondary infections caused by one infectious person in a population where everyone is susceptible. \(R_0 = 1\) is the critical threshold point for which a population is at the brink of outbreak.
+                        </p>
+                        <ul class="list-disc pl-6 space-y-1">
+                            <li>If \(R_0 > 1\): The epidemic will grow (Outbreak Scenario).</li>
+                            <li>If \(R_0 < 1\): The epidemic will die out.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- calculations -->
+    <script src="calculations.js"></script>
+
+    <!-- plot -->
+    <script src="plot.js"></script>
+</body>
+</html>
